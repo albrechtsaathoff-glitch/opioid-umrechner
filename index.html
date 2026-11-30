@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opioid-Umrechner</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b4f8a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Opioide">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+/* VOICE: klinisch, ruhig, präzise – ein Werkzeug für Station und OP.
+   IDEA: der Umrechnungsschieber / die Kitteltaschenkarte der Klinikapotheke.
+   PICTURE: das Live-Ergebnis groß neben den Eingaben, darunter eine Potenzleiter der Applikationswege.
+   COLOUR and TYPE: Weiß, Tinte, Preußischblau als Leitfarbe, Karmin nur für Warnungen; Literata + Instrument Sans.
+   LAYOUT: Rechner oben, dann Äquivalenztabelle, Wegevergleich, Quellen. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8ebf0);--mute:light-dark(#5a6170,#9aa3b2);
+--line:light-dark(#dfe3ea,#272d38);--blue:light-dark(#0b4f8a,#6fb0ea);--blueBg:light-dark(#eaf2fa,#14212f);
+--red:light-dark(#c1121f,#ff6b74);--redBg:light-dark(#fdeced,#2a1517);--card:light-dark(#f6f8fb,#161a21)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(30px,4.4vw,46px)}h2{font-size:clamp(24px,3vw,32px)}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--card);border-block:1px solid var(--line)}
+.lead{color:var(--mute);max-width:70ch;margin:0 0 1.2em}
+.warnbar{background:var(--redBg);color:var(--ink);border-inline-start:4px solid var(--red);padding:12px 16px;font-size:15px;max-width:1240px;margin:0 auto 20px}
+.nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px}.nav a{color:var(--blue);font-weight:600;text-decoration:none}.nav a:hover{text-decoration:underline}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px;align-items:stretch}
+@media(max-width:860px){.calc{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:10px;padding:20px;background:var(--bg)}
+label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}label:first-child{margin-top:0}
+select,input[type=number]{width:100%;font:16px system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
+select:focus,input:focus,button:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+.row{display:flex;gap:10px}.row>*{flex:1}.unit{flex:0 0 auto;align-self:center;font-weight:600;color:var(--mute);min-width:56px}
+input[type=range]{width:100%;accent-color:var(--blue);min-height:44px}
+.swap{margin-top:14px;font:600 15px system-ui,-apple-system,sans-serif;background:none;color:var(--blue);border:1px solid var(--blue);border-radius:8px;padding:10px 14px;min-height:44px;cursor:pointer}
+.result{background:var(--blueBg);border-radius:10px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.big{font-family:Georgia,"Times New Roman",serif;font-size:clamp(40px,7vw,68px);line-height:1;color:var(--blue);white-space:nowrap}
+.big small{font-size:.38em;color:var(--ink);margin-inline-start:.25em}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;font-size:15px}.kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:600}
+.chip{display:inline-block;font-size:13px;font-weight:600;border-radius:99px;padding:2px 10px;white-space:nowrap}
+.c3{background:light-dark(#e3f1e6,#13261a);color:light-dark(#1d6b34,#7fd39a)}.c2{background:light-dark(#fff3d6,#2b2414);color:light-dark(#8a5a00,#f2c35a)}.c1{background:var(--redBg);color:var(--red)}
+.notes{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:15px}
+.notes li{padding:10px 12px;border-radius:8px;background:var(--bg);border-inline-start:3px solid var(--blue)}
+.notes li.w{border-color:var(--red)}
+.src{font-size:13px;color:var(--mute)}.src a{color:var(--blue)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}
+.filters button{font:600 14px system-ui,-apple-system,sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:8px 14px;min-height:40px;cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0f1217)}
+.tools{display:flex;flex-wrap:wrap;gap:14px;align-items:end}.tools>div{flex:1 1 220px}
+.ladder{display:grid;gap:10px;margin-top:16px}
+.rung{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 7.5em;gap:12px;align-items:center}
+.bar{height:26px;background:var(--line);border-radius:4px;position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--blue);border-radius:4px}
+.rung .n{text-align:right;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.rung{grid-template-columns:minmax(0,1fr) 6.5em}.rung .bar{grid-column:1/-1;grid-row:2}}
+.srcs{columns:2 340px;column-gap:32px;padding-inline-start:1.4em}.srcs li{break-inside:avoid;margin-bottom:10px;font-size:15px}.srcs a{color:var(--blue);overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(max-width:600px){h1{font-size:24px}section:first-of-type .lead{display:none}.warnbar{font-size:14px;padding:10px 12px;margin-bottom:12px}section:first-of-type{padding-bottom:16px}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .35s ease}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<section class="band">
+  <div class="wrap">
+    <h1>Opioid-Umrechner: Äquianalgetische Dosen über Wirkstoffe und Applikationswege</h1>
+    <p class="lead">Alle Werte werden über das orale Morphinäquivalent (OME, mg/24 h) umgerechnet. Die Faktoren stammen aus publizierten Umrechnungstabellen; jede Zeile nennt ihre Quellen und wie gut sie belegt ist.</p>
+    <div class="warnbar"><strong>Nur Orientierungshilfe.</strong> Äquivalenzfaktoren beruhen überwiegend auf Einzeldosisstudien und Expertenkonsens; die interindividuelle Streuung ist groß. Bei einer Opioidrotation die berechnete Dosis reduzieren (in der Regel um 25–50 %), engmaschig überwachen und nach klinischer Wirkung titrieren. Die Verantwortung für jede Dosierung liegt beim Behandler.</div>
+    <nav class="nav"><a href="#rechner">Rechner</a><a href="#tabelle">Äquivalenztabelle</a><a href="#wege">Applikationswege</a><a href="#quellen">Quellen</a></nav>
+  </div>
+</section>
+
+<section class="band alt" id="rechner">
+  <div class="wrap calc">
+    <div class="panel">
+      <label for="from">Aktuelles Opioid / Applikationsweg</label>
+      <select id="from"></select>
+      <label for="dose">Tagesdosis (24 h)</label>
+      <div class="row"><input id="dose" type="number" min="0" step="any" value="60" inputmode="decimal"><span class="unit" id="fromUnit">mg</span></div>
+      <label for="to">Umstellen auf</label>
+      <select id="to"></select>
+      <label for="red">Dosisreduktion wegen inkompletter Kreuztoleranz: <span id="redVal">30 %</span></label>
+      <input id="red" type="range" min="0" max="50" step="5" value="30">
+      <p class="src" id="redHint"></p>
+      <button class="swap" id="swap" type="button">Richtung tauschen ⇅</button>
+    </div>
+    <div class="result" aria-live="polite">
+      <div>
+        <div class="src">Empfohlene Startdosis nach Reduktion</div>
+        <div class="big" id="out">–</div>
+      </div>
+      <dl class="kv" id="kv"></dl>
+      <ul class="notes" id="notes"></ul>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="tabelle">
+  <div class="wrap">
+    <h2>Äquivalenztabelle: dieselbe analgetische Wirkung in allen Darreichungsformen</h2>
+    <p class="lead">Ohne Reduktion, als Tagesdosis. Die Spanne zeigt, wie stark die Quellen voneinander abweichen.</p>
+    <div class="tools">
+      <div><label for="ome">Orales Morphinäquivalent (mg/24 h)</label><input id="ome" type="number" min="0" step="any" value="60" inputmode="decimal"></div>
+    </div>
+    <div class="filters" id="filters" role="group" aria-label="Applikationsweg filtern"></div>
+    <div class="scroll"><table class="stack" id="tbl"><thead><tr><th>Präparat</th><th>Weg</th><th>Äquivalente Dosis</th><th>Spanne</th><th>Faktor (→ OME)</th><th>Evidenz</th><th>Quellen</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<section class="band alt" id="wege">
+  <div class="wrap">
+    <h2>Applikationswege im Vergleich: wie viel Wirkstoff ergibt dieselbe Analgesie?</h2>
+    <p class="lead">Relative Potenz je Weg für einen Wirkstoff, bezogen auf die schwächste Form (= 1). Logarithmische Balken, da sich die Wege um bis zu zwei Größenordnungen unterscheiden (Morphin p.o. : i.v. : epidural : intrathekal ≈ 300 : 100 : 10 : 1).</p>
+    <div class="tools"><div><label for="sub">Wirkstoff</label><select id="sub"></select></div></div>
+    <div class="ladder" id="ladder"></div>
+    <ul class="notes" id="subNotes" style="margin-top:16px"></ul>
+  </div>
+</section>
+
+<section class="band" id="quellen">
+  <div class="wrap">
+    <h2>Quellen</h2>
+    <p class="lead">Die Kürzel in Tabelle und Rechner verweisen auf diese Liste. Recherche: November 2026.</p>
+    <ol class="srcs" id="srcs"></ol>
+    <footer><p>Ergänzt gegenüber der Ausgangsliste: Oxycodon i.v./s.c., Fentanyl nasal und sublingual, Hydromorphon epidural/intrathekal, Codein p.o., Pethidin p.o., Piritramid s.c./i.m. sowie die Wege rektal, bukkal und nasal. „Hydromorphon p.o. ret.“ stand doppelt in der Liste und erscheint hier einmal.</p></footer>
+  </div>
+</section>
+
+<script>
+{
+const SRC={
+K:["Klinikum Region Hannover, Zentralapotheke: Äquivalenzdosistabelle Opioide (Umrechnung bei Opioidrotation), APO-I-11924, Freigabe 30.04.2024","https://www.krh.de/fileadmin/user_upload/apo/arzneimittelinformationen/aa-l-135_aequivalenzdosistabelle_opioide.pdf"],
+U:["UCSF Pain Management Education: Oral Morphine Equivalents (OME) – Umrechnungsfaktoren nach Wirkstoff und Applikationsweg","https://pain.ucsf.edu/node/21"],
+S:["Journal of Pain Research 2016: Survey of pain specialists regarding conversion of high-dose intravenous to neuraxial opioids (100 i.v. : 10 epidural : 1 intrathekal)","https://www.dovepress.com/survey-of-pain-specialists-regarding-conversion-of-high-dose-intraveno-peer-reviewed-article-JPR"],
+A:["Arzneimittelkommission der deutschen Ärzteschaft, AVP 2018: Opioidrotation (Reduktion der berechneten Dosis um 25–50 %)","https://www.akdae.de/Arzneimitteltherapie/AVP/Artikel/201801/033.pdf"],
+M:["MSD Manual für Fachkreise: Äquianalgetische Dosen von Opioidanalgetika (inkl. nichtlinearer Morphin-Methadon-Verhältnisse)","https://www.msdmanuals.com/de/profi/multimedia/table/äquianalgetische-dosen-von-opioidanalgetika"],
+P:["Der Schmerz 2017: Piritramid – relative analgetische Potenz 0,7–0,75 (Morphin 1, Fentanyl 100)","https://link.springer.com/content/pdf/10.1007/s00482-017-0197-y.pdf"],
+B:["Journal of Pain Research 2014: Transdermal fentanyl and buprenorphine for cancer pain (Fentanyl 100:1; Buprenorphin 75–110:1)","https://dx.doi.org/10.2147/JPR.S36446"],
+G:["Gloucestershire Hospitals NHS: Opioid Equivalence Chart (Dihydrocodein, Codein, Buprenorphin s.l., Hydromorphon)","https://gloshospitals.nhs.uk/gps/treatment-guidelines/opioid-equivalence-chart"],
+L:["Anesthesiology 2002: A comparison of intrathecal fentanyl and sufentanil for labor analgesia (Potenzverhältnis Sufentanil : Fentanyl intrathekal 4,4 : 1)","https://asa2.silverchair.com/anesthesiology/article-pdf/96/5/1070/404701/0000542-200205000-00007.pdf"],
+T:["Schug SA, Medicine Today 2013: Tapentadol – Umrechnungsverhältnis orales Morphin : Tapentadol ≈ 1 : 3,3","https://medicinetoday.com.au/system/files/pdf/medicine_today/article/MT2013-11-054-SCHUG.pdf"],
+O:["OpenAnesthesia: Neuraxial opioids (intrathekal 5–10-fach niedriger als epidural)","https://openanesthesia.org/keywords/neuraxial-opioids"],
+F:["Der Schmerz 2023 (PMC10368547): Opioid-Umrechnungs-Apps weichen bis 179 % von der leitliniengerechten (LONTS) Umrechnung ab","https://pmc.ncbi.nlm.nih.gov/articles/PMC10368547"],
+N:["NHS Specialist Pharmacy Service 2025: Estimating dose equivalence from oral morphine to other opioids","https://sps.nhs.uk/articles/estimating-dose-equivalence-from-oral-morphine-to-other-opioids/"]
+};
+const RT={po:"oral",par:"parenteral (i.v./s.c./i.m.)",rect:"rektal",sl:"sublingual/bukkal",nas:"nasal",td:"transdermal",epi:"epidural",it:"intrathekal"};
+const NEUR="Neuraxiale Umrechnung ist kaum evidenzbasiert. Lipophile Opioide (Fentanyl, Sufentanil) wirken epidural überwiegend systemisch; die Werte sind grobe Richtwerte.";
+const TM="Transmukosale Fentanylpräparate laut Fachinformation nicht dosisäquivalent umstellen, sondern unabhängig von der Basistherapie neu titrieren.";
+const METH="Methadon: Umrechnung nicht linear (je höher die Vordosis, desto weniger Methadon), lange und variable HWZ, QT-Verlängerung. Nur durch Erfahrene, mit Monitoring.";
+/* f = mg OME pro Einheit (bei µg/h: mg OME pro 24 h). r = Spanne. c = Evidenz 3/2/1 */
+const D=[
+["m_po","Morphin","Morphin / Morphinsulfat p.o. (unretardiert)","po","mg",1,[1,1],3,"KU"],
+["m_ret","Morphin","Morphin ret. p.o. (MST continuus u. a.)","po","mg",1,[1,1],3,"KU"],
+["m_rect","Morphin","Morphin rektal","rect","mg",1,[1,1],2,"U"],
+["m_par","Morphin","Morphin s.c./i.m./i.v.","par","mg",3,[2,3],3,"KUA","Parenteral : oral = 1 : 3 (ältere Tabellen 1 : 2 bis 1 : 6)."],
+["m_epi","Morphin","Morphin epidural (kontinuierlich/24 h)","epi","mg",30,[30,30],1,"USO",NEUR],
+["m_epib","Morphin","Morphin epidural Bolus","epi","mg",30,[30,30],1,"USO","Ein epiduraler Morphinbolus wirkt etwa 12–24 h; als Tagesäquivalent betrachten. "+NEUR],
+["m_it","Morphin","Morphin intrathekal","it","mg",300,[300,300],1,"USO",NEUR],
+["h_po","Hydromorphon","Hydromorphon p.o. (unretardiert)","po","mg",7.5,[5,7.5],2,"KUG"],
+["h_ret","Hydromorphon","Hydromorphon p.o. ret.","po","mg",7.5,[5,7.5],2,"KUG"],
+["h_par","Hydromorphon","Hydromorphon s.c./i.m./i.v.","par","mg",22.5,[18,22.5],2,"KU","Hydromorphon 3 mg p.o. ≈ 1 mg i.v. Sehr kleine Volumina – Verwechslungsgefahr mit Morphin."],
+["h_epi","Hydromorphon","Hydromorphon epidural (ergänzt)","epi","mg",100,[100,100],1,"US",NEUR],
+["h_it","Hydromorphon","Hydromorphon intrathekal (ergänzt)","it","mg",500,[500,500],1,"US",NEUR],
+["o_po","Oxycodon","Oxycodon p.o.","po","mg",1.5,[1.5,2],3,"KUN"],
+["o_par","Oxycodon","Oxycodon i.v./s.c. (ergänzt)","par","mg",3,[3,4],2,"KU","Oxycodon 2 mg p.o. ≈ 1 mg i.v."],
+["f_iv","Fentanyl","Fentanyl i.v.","par","µg",0.3,[0.3,0.3],2,"UP","Fentanyl i.v. ≈ 100-fach potenter als Morphin i.v. Bei Dauerinfusion Kumulation."],
+["f_epi","Fentanyl","Fentanyl epidural","epi","µg",0.9,[0.3,3],1,"US",NEUR],
+["f_it","Fentanyl","Fentanyl intrathekal","it","µg",3.75,[3,30],1,"US",NEUR],
+["f_td","Fentanyl","Fentanyl TTS","td","µg/h",2.4,[2,3.6],3,"KBU","1 : 100 (orales Morphin mg/24 h : Fentanyl mg/24 h); 25 µg/h ≈ 60 mg OME. Wirkbeginn 12–24 h, Nachwirkung ca. 17–24 h nach Entfernen."],
+["f_buc","Fentanyl","Fentanyl Lutscher bukkal (Actiq)","sl","µg",0.13,[0.13,0.13],1,"U",TM],
+["f_sl","Fentanyl","Fentanyl Sublingualtablette/Film (ergänzt)","sl","µg",0.18,[0.18,0.18],1,"U",TM],
+["f_nas","Fentanyl","Fentanyl Nasenspray (ergänzt)","nas","µg",0.16,[0.16,0.16],1,"U",TM],
+["s_iv","Sufentanil","Sufentanil i.v.","par","µg",3,[1.5,3],2,"U","Sufentanil i.v. ≈ 500–1000-fach potenter als Morphin i.v."],
+["s_epi","Sufentanil","Sufentanil epidural","epi","µg",5.31,[3,5.31],1,"U",NEUR],
+["s_it","Sufentanil","Sufentanil intrathekal","it","µg",16.5,[13,16.5],1,"LU","Abgeleitet: Fentanyl intrathekal × 4,4 (Potenzverhältnis aus Studie zur geburtshilflichen Spinalanalgesie). "+NEUR],
+["p_iv","Piritramid","Piritramid i.v.","par","mg",2,[2,2.1],2,"KP","Potenz 0,7 gegenüber Morphin i.v.; 15 mg Piritramid ≈ 10 mg Morphin i.v."],
+["p_sc","Piritramid","Piritramid s.c./i.m. (ergänzt)","par","mg",2,[2,2.1],2,"KP"],
+["b_sl","Buprenorphin","Buprenorphin s.l.","sl","mg",75,[60,100],2,"KG","US-Quellen (UCSF) nennen deutlich niedriger 30. Partialagonist mit hoher Rezeptoraffinität."],
+["b_td","Buprenorphin","Buprenorphin TTS","td","µg/h",1.8,[1.8,2.64],2,"KBU","1 : 75 (Spanne 75–110 : 1). 35 µg/h ≈ 63 mg OME."],
+["b_par","Buprenorphin","Buprenorphin s.c./i.m./i.v.","par","mg",100,[75,100],2,"U","0,3 mg i.v. ≈ 10 mg Morphin i.v."],
+["me_po","Methadon","Methadon p.o. (Racemat)","po","mg",4.7,[4,20],1,"MU",METH,1],
+["me_par","Methadon","Methadon s.c./i.m./i.v. (Racemat)","par","mg",6,[5,25],1,"U",METH,1],
+["l_po","L-Methadon","L-Methadon p.o. (Levomethadon)","po","mg",9.4,[8,40],1,"MU","Levomethadon ist etwa doppelt so potent wie racemisches Methadon. "+METH,1],
+["l_sc","L-Methadon","L-Methadon s.c.","par","mg",12,[10,50],1,"U","Levomethadon ≈ doppelte Potenz des Racemats. "+METH,1],
+["d_po","Dihydrocodein","Dihydrocodein p.o.","po","mg",0.1,[0.1,0.1],2,"G"],
+["ti_po","Tilidin","Tilidin p.o. (mit Naloxon)","po","mg",0.1,[0.1,0.1],2,"K"],
+["tr_po","Tramadol","Tramadol p.o./rektal","po","mg",0.1,[0.1,0.2],2,"KU","Maximal 400 mg/d (≈ 40 mg OME). Serotonerg, senkt die Krampfschwelle."],
+["tr_par","Tramadol","Tramadol s.c./i.m./i.v.","par","mg",0.15,[0.1,0.3],1,"KU","Quellen uneinheitlich (KRH p.o. 1 : 10, UCSF i.v. 0,3); Mittelwert verwendet."],
+["c_po","Codein","Codein p.o. (ergänzt)","po","mg",0.15,[0.1,0.15],2,"UG","CYP2D6-abhängig (Poor/Ultrarapid Metabolizer)."],
+["c_iv","Codein","Codein i.v.","par","mg",0.3,[0.3,0.3],1,"U","CYP2D6-abhängig."],
+["pe_par","Pethidin","Pethidin i.v./i.m./s.c.","par","mg",0.3,[0.3,0.4],2,"UM","Neurotoxischer Metabolit Norpethidin – nicht für Dauertherapie."],
+["pe_po","Pethidin","Pethidin p.o. (ergänzt)","po","mg",0.1,[0.1,0.1],2,"UM"],
+["ta_ret","Tapentadol","Tapentadol ret. p.o.","po","mg",0.4,[0.3,0.4],2,"KUT","Maximal 500 mg/d. Dualer Mechanismus (µ-Agonist + Noradrenalin-Wiederaufnahmehemmung)."]
+].map(a=>({id:a[0],sub:a[1],name:a[2],rt:a[3],u:a[4],f:a[5],r:a[6],c:a[7],s:a[8],n:a[9]||"",nl:!!a[10]}));
+const by=Object.fromEntries(D.map(d=>[d.id,d]));
+const CL={3:["gut etabliert","c3"],2:["mäßig belegt","c2"],1:["unsicher / Expertenmeinung","c1"]};
+const PATCH={f_td:[12,25,37,50,62,75,87,100],b_td:[5,10,15,20,35,52.5,70]};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=x=>{if(!isFinite(x))return"–";const d=x>=100?0:x>=10?1:x>=1?2:3;return x.toLocaleString("de-DE",{maximumFractionDigits:d})};
+const chip=c=>`<span class="chip ${CL[c][1]}">${CL[c][0]}</span>`;
+const srcs=s=>[...s].map(k=>`<a href="#q-${k}">${k}</a>`).join(" ");
+const methRatio=o=>o<30?2:o<100?4:o<300?8:o<500?12:o<1000?15:20;
+/* Methadon: Zielrichtung nichtlinear (MSD), Ausgangsrichtung linear mit Faktor aus UCSF */
+const targetDose=(ome,t)=>{if(!t.nl)return ome/t.f;const rac=ome/methRatio(ome);return rac*4.7/t.f};
+const subs=[...new Set(D.map(d=>d.sub))];
+const opts=subs.map(s=>`<optgroup label="${esc(s)}">${D.filter(d=>d.sub===s).map(d=>`<option value="${d.id}">${esc(d.name)} [${d.u}]</option>`).join("")}</optgroup>`).join("");
+$("from").innerHTML=opts;$("to").innerHTML=opts;$("from").value="m_ret";$("to").value="f_td";
+$("sub").innerHTML=subs.filter(s=>new Set(D.filter(d=>d.sub===s).map(d=>d.rt)).size>1).map(s=>`<option>${esc(s)}</option>`).join("");
+$("srcs").innerHTML=Object.entries(SRC).map(([k,v])=>`<li id="q-${k}"><strong>${k}</strong> – ${esc(v[0])}. <a href="${v[1]}">${esc(v[1])}</a></li>`).join("");
+try{const s=JSON.parse(localStorage.getItem("opu")||"null");if(s&&by[s.f]&&by[s.t]){$("from").value=s.f;$("to").value=s.t;$("dose").value=s.d;$("red").value=s.r}}catch(e){}
+
+function calc(){
+  const f=by[$("from").value],t=by[$("to").value],dose=parseFloat($("dose").value)||0,red=+$("red").value/100;
+  $("fromUnit").textContent=f.u==="µg/h"?"µg/h":f.u+"/24 h";$("redVal").textContent=Math.round(red*100)+" %";
+  const ome=dose*f.f,omeLo=dose*f.r[0],omeHi=dose*f.r[1];
+  const full=targetDose(ome,t);
+  const lo=t.nl?targetDose(omeLo,t):omeLo/t.r[1],hi=t.nl?targetDose(omeHi,t):omeHi/t.r[0];
+  const start=full*(1-red);lastFull=full;
+  const tu=t.u==="µg/h"?"µg/h":t.u+"/24 h";
+  $("out").innerHTML=`${fmt(start)}<small>${esc(tu)}</small>`;
+  const same=f.sub===t.sub;
+  $("redHint").textContent=same?"Gleicher Wirkstoff, nur anderer Weg: eine Reduktion wegen Kreuztoleranz ist meist nicht nötig.":"Ältere, multimorbide Patienten oder Vordosis > 120 mg OME: eher 50 % reduzieren (KRH, AkdÄ).";
+  let kv=`<dt>Orales Morphinäquivalent</dt><dd>${fmt(ome)} mg/24 h</dd>
+  <dt>Äquivalent ohne Reduktion</dt><dd>${fmt(full)} ${esc(tu)}</dd>
+  <dt>Spanne laut Quellen</dt><dd>${fmt(Math.min(lo,hi))} – ${fmt(Math.max(lo,hi))} ${esc(tu)}</dd>`;
+  if(t.u!=="µg/h"&&!t.nl&&t.rt!=="epi"&&t.rt!=="it")kv+=`<dt>Bedarfsdosis (1/10–1/6)</dt><dd>${fmt(start/10)} – ${fmt(start/6)} ${esc(t.u)} pro Gabe</dd>`;
+  if(PATCH[t.id]){const p=PATCH[t.id].filter(x=>x<=start).pop();kv+=`<dt>Nächstniedrigere Pflasterstärke</dt><dd>${p?fmt(p)+" µg/h":"unter kleinster Stärke ("+PATCH[t.id][0]+" µg/h)"}</dd>`}
+  kv+=`<dt>Evidenz Ausgang / Ziel</dt><dd>${chip(f.c)} ${chip(t.c)}</dd><dt>Quellen</dt><dd class="src">${srcs(new Set(f.s+t.s))}</dd>`;
+  $("kv").innerHTML=kv;
+  const n=[];
+  if(t.nl)n.push([1,`Methadon-Ziel nichtlinear berechnet: OME ${fmt(ome)} mg → Verhältnis Morphin : Methadon = ${methRatio(ome)} : 1 (MSD).`]);
+  if(f.nl)n.push([1,"Methadon als Ausgangssubstanz: Rückrechnung in OME ist besonders unzuverlässig – das tatsächliche Äquivalent kann deutlich höher liegen."]);
+  if(f.u==="µg/h"&&t.u!=="µg/h")n.push([0,"Pflaster → andere Form: nach Entfernen wirkt das Depot noch 12–24 h nach; neue Basisdosis zeitversetzt beginnen."]);
+  if(t.u==="µg/h"&&f.u!=="µg/h")n.push([0,"Bei Pflasterstart die bisherige Basistherapie für die ersten ca. 12 h weiterführen bzw. überlappend ausschleichen."]);
+  [...new Set([f.n,t.n].filter(Boolean))].forEach(x=>n.push([f.c===1||t.c===1?1:0,x]));
+  $("notes").innerHTML=n.map(([w,x])=>`<li class="${w?"w":""}">${esc(x)}</li>`).join("");
+  $("ome").value=+ome.toFixed(2);table();
+  try{localStorage.setItem("opu",JSON.stringify({f:f.id,t:t.id,d:$("dose").value,r:$("red").value}))}catch(e){}
+}
+let filt="alle",lastFull=NaN;
+$("filters").innerHTML=["alle",...Object.keys(RT)].map(k=>`<button type="button" data-k="${k}" aria-pressed="${k==="alle"}">${k==="alle"?"Alle Wege":esc(RT[k])}</button>`).join("");
+function table(){
+  const ome=parseFloat($("ome").value)||0;
+  $("tbl").tBodies[0].innerHTML=D.filter(d=>filt==="alle"||d.rt===filt).map(d=>{
+    const v=targetDose(ome,d),lo=d.nl?targetDose(ome,d):ome/d.r[1],hi=d.nl?v:ome/d.r[0],u=d.u==="µg/h"?"µg/h":d.u+"/24 h";
+    const fac=d.nl?"nichtlinear":`1 ${d.u} = ${fmt(d.f)} mg${d.u==="µg/h"?"/24 h":""}`;
+    return `<tr><td>${esc(d.name)}</td><td>${esc(RT[d.rt])}</td><td class="n"><strong>${fmt(v)}</strong> ${esc(u)}</td><td class="n">${lo===hi?"":fmt(Math.min(lo,hi))+" – "+fmt(Math.max(lo,hi))}</td><td class="n">${esc(fac)}</td><td>${chip(d.c)}</td><td class="src">${srcs(d.s)}</td></tr>`}).join("");
+}
+function ladder(){
+  const s=$("sub").value,L=D.filter(d=>d.sub===s&&d.u!=="µg/h");
+  const seen=new Set(),rows=L.filter(d=>{const k=d.rt+d.f;if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>a.f-b.f);
+  const min=rows[0].f,max=rows[rows.length-1].f,lg=Math.log10(max/min)||1;
+  $("ladder").innerHTML=rows.map(d=>{const rel=d.f/min,w=8+92*Math.log10(rel)/lg;
+    return `<div class="rung"><span>${esc(d.name)}</span><div class="bar"><i style="width:${w.toFixed(1)}%"></i></div><span class="n">× ${fmt(rel)}</span></div>`}).join("");
+  const td=D.filter(d=>d.sub===s&&d.u==="µg/h");
+  const ref=rows.find(d=>d.rt==="po")||rows[0];
+  const n=td.map(d=>`Pflaster: 1 µg/h entspricht ${fmt(d.f/ref.f)} ${ref.u}/24 h ${ref.name}.`);
+  if(rows.some(d=>d.rt==="epi"||d.rt==="it"))n.push(NEUR);
+  $("subNotes").innerHTML=n.map(x=>`<li>${esc(x)}</li>`).join("");
+}
+["dose","red"].forEach(i=>$(i).addEventListener("input",calc));
+["from","to"].forEach(i=>$(i).addEventListener("input",()=>{const same=by[$("from").value].sub===by[$("to").value].sub;if(same)$("red").value=0;else if(+$("red").value===0)$("red").value=30;calc()}));
+$("swap").addEventListener("click",()=>{const a=$("from").value;$("from").value=$("to").value;$("to").value=a;if(isFinite(lastFull))$("dose").value=+lastFull.toFixed(2);calc()});
+$("ome").addEventListener("input",table);
+$("filters").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;filt=b.dataset.k;for(const x of $("filters").children)x.setAttribute("aria-pressed",x===b);table()});
+$("sub").addEventListener("input",ladder);
+calc();ladder();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
